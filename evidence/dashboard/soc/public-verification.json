@@ -1,0 +1,14 @@
+[
+  {
+    "file": "device-view.js",
+    "matches_local": true
+  },
+  {
+    "file": "device-model.js",
+    "matches_local": true
+  },
+  {
+    "file": "index.html",
+    "matches_local": true
+  }
+]

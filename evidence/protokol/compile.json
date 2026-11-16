@@ -1,0 +1,13 @@
+{
+  "exit_code": 0,
+  "seconds": 122.72,
+  "jobs": 1,
+  "configuration": "placeholder secrets; not uploadable configuration",
+  "hardware_access": false,
+  "source_hashes": {
+    "aurora_json.h": "81afdc36cc21d0e7b1aa0535841fb52ce110b6cfe12f7997a3eea91fee65d974",
+    "AURORA_RX_Cloud.ino": "48e4cecb34f9bb01f3ad53788ea9f587e40fb592db6a0299e93eb0d145d4cbca",
+    "secrets.example.h": "a90b11bd30119faa9fb9878670b967305a004e68491c8a9031ab546930907e29",
+    "root_ca.h": "04123e0331588db50064dd86157c295b9ca9d2709b1db5301bb08b466308a082"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "interval_ms": 30000,
+  "tolerance_ms": 10000,
+  "stale_after_ms": 60000
+}

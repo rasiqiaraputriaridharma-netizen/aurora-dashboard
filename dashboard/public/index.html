@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AURORA — Monitoring PJUTS</title>
+  <style>
+    @font-face { font-family:"Plus Jakarta Sans"; src:url("/fonts/PlusJakartaSans-variable.ttf") format("truetype"); font-style:normal; font-weight:200 800; font-display:swap; }
+    :root { color-scheme:dark; font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif; line-height:1.5; font-variant-numeric:tabular-nums; color:#ececeb; background:#171819; --ink:#ececeb; --muted:#b4b5b7; --line:#3b3d40; --accent:#b8cfca; --accent-soft:#303937; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:0; background:radial-gradient(ellipse 80% 600px at 5% 0%,#b5b5b508,transparent 80%),#171819; }
+    a { color:var(--accent); text-underline-offset:3px; }
+    header { padding:0 24px; color:var(--ink); border-bottom:1px solid #5b5e6280; background:linear-gradient(90deg,#191a1cf5 0%,#191a1cc7 48%,#17191b88 100%),url("/assets/aurora-header.png") center 43% / cover; }
+    .header-inner { max-width:1192px; min-height:94px; margin:auto; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .brand h1 { font-size:1.55rem; font-weight:800; letter-spacing:.08em; margin:0; }
+    main { max-width:1240px; min-width:0; margin:auto; padding:20px 24px 40px; }
+    button,input,select { font:inherit; }
+    button,select,input[type=search],input[type=text],input[type=date] { max-width:100%; border:1px solid #45474a; border-radius:6px; padding:8px 11px; background:#282a2d; color:var(--ink); }
+    button { cursor:pointer; transition:background-color .12s,border-color .12s; }
+    button:hover { background:#333538; border-color:#82868b; }
+    button:disabled { opacity:.5; cursor:default; }
+    button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,.table-wrap:focus-visible { outline:3px solid #c0d1cc; outline-offset:2px; }
+    .topline,.controls,.pager,.inline { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; }
+    .topline { justify-content:flex-end; }
+    #status { margin:0; color:var(--muted); font-size:.78rem; }
+    #status.error,.error { color:#ffaaa2 !important; }
+    .hint,.note,.meta { color:var(--muted); font-size:.8rem; line-height:1.55; overflow-wrap:anywhere; }
+    .hint { margin:0 0 12px; }
+    .note { margin:8px 0; }
+    .panel,.card { min-width:0; background:linear-gradient(145deg,#27292b,#222426); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px #00000012; }
+    .panel { margin-top:16px; overflow:hidden; }
+    .panel h2 { font-size:.95rem; font-weight:750; margin:0; padding:12px 16px; border-bottom:1px solid var(--line); }
+    .panel-body { padding:12px 16px; }
+    .overview-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:16px; align-items:start; }
+    .overview-grid > .panel { margin-top:0; }
+    .stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .stat { min-width:0; text-align:left; padding:16px; min-height:94px; border:1px solid var(--line); border-radius:12px; background:radial-gradient(ellipse at 100% 0%,#c2c4c70d,transparent 90%),#292b2d; }
+    .stat.stat-alert { position:relative; border-color:#75474b; border-left-width:1px; background:radial-gradient(ellipse at 100% 0%,#b65a633d,transparent 78%),linear-gradient(135deg,#302629,#27282a); }
+    .stat.stat-alert::after { content:""; position:absolute; top:16px; right:16px; width:7px; height:7px; border-radius:50%; background:#e68a82; box-shadow:0 0 0 5px #de776e12; }
+    .stat small { display:block; color:var(--muted); font-size:.78rem; }
+    .stat strong { display:block; font-size:1.65rem; line-height:1.2; font-weight:750; margin-top:6px; }
+    .stat .caption { font-size:.74rem; color:var(--muted); }
+    .priority-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
+    .priority-head h2 { padding:0; border:0; }
+    .priority-count { font-size:.74rem; color:var(--muted); white-space:nowrap; }
+    .priority-list { padding:0 16px; }
+    .priority-item { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"name badge" "meta meta"; align-items:center; gap:3px 12px; padding:12px 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; min-width:0; background:transparent; }
+    .priority-item:last-of-type { border-bottom:0; }
+    .priority-item.warning,.priority-item.stale,.priority-item.unknown { background:transparent; color:var(--ink); border-color:var(--line); }
+    .priority-item:hover,.priority-item:focus-visible { background:#303235; }
+    .priority-item strong { grid-area:name; overflow-wrap:anywhere; font-size:.85rem; }
+    .priority-item .badge { grid-area:badge; justify-self:end; margin:0; }
+    .priority-item .meta { grid-area:meta; font-size:.76rem; }
+    .priority-item .reading { grid-column:1 / -1; font-size:.77rem; color:var(--muted); }
+    .priority-empty { padding:12px 0; margin:0; color:var(--muted); }
+    .controls { padding:12px 16px; align-items:flex-end; }
+    .controls label,.inline label { display:grid; gap:4px; min-width:0; font-size:.78rem; color:var(--muted); }
+    #catalogPanel { overflow:visible; }
+    #searchForm { position:relative; z-index:3; }
+    #searchForm label:first-child { flex:1 1 200px; max-width:300px; }
+    #searchForm input[type=search] { width:100%; }
+    .filter-field { display:grid; gap:4px; min-width:160px; color:var(--muted); font-size:.78rem; }
+    .filter-picker { position:relative; color:var(--ink); min-width:0; }
+    .filter-picker summary { display:block; position:relative; min-height:39px; padding:8px 32px 8px 11px; border:1px solid #45474a; border-radius:6px; background:#282a2d; cursor:pointer; list-style:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .filter-picker summary::-webkit-details-marker { display:none; }
+    .filter-picker summary::after { content:""; position:absolute; right:13px; top:calc(50% - 5px); width:6px; height:6px; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(45deg); }
+    .filter-picker[open] summary { border-color:var(--accent); }
+    .filter-picker[open] summary::after { top:calc(50% - 1px); transform:rotate(225deg); }
+    .filter-menu { position:absolute; z-index:20; top:calc(100% + 4px); left:0; min-width:max(100%,220px); max-height:280px; overflow:auto; padding:4px; border:1px solid #45474a; border-radius:6px; background:#282a2d; box-shadow:0 4px 12px #172b4214; }
+    .filter-menu button { display:block; width:100%; padding:8px 10px; border:0; border-radius:4px; text-align:left; background:#282a2d; font-size:.8rem; }
+    .filter-menu button:hover,.filter-menu button:focus-visible { background:#333538; }
+    .filter-menu button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); font-weight:700; }
+    #searchForm button[type=submit],#areaForm button[type=submit] { background:var(--accent); border-color:var(--accent); color:#222824; font-weight:650; }
+    #searchForm button[type=submit]:hover { background:#d2ddd9; }
+    .area-strip { padding:0 16px 10px; display:flex; gap:6px; flex-wrap:wrap; }
+    .area-chip { font-size:.75rem; padding:5px 9px; }
+    .area-chip.active { background:var(--accent-soft); border-color:#667773; color:var(--accent); }
+    .table-wrap { max-width:100%; overflow:auto; overscroll-behavior-x:contain; }
+    table { border-collapse:collapse; width:100%; min-width:820px; table-layout:fixed; font-size:.8rem; }
+    th,td { padding:10px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+    th { position:sticky; top:0; z-index:1; background:#303235; color:#bcbec1; font-size:.74rem; font-weight:700; }
+    tbody tr:nth-child(even) { background:#26282b; }
+    tbody tr:hover { background:#303937; }
+    td small { display:block; color:var(--muted); font-size:.72rem; margin-top:3px; }
+    .catalog-table { min-width:1040px; }
+    .catalog-table th:nth-child(1) { width:170px; }
+    .catalog-table th:nth-child(2) { width:120px; }
+    .catalog-table th:nth-child(3) { width:205px; }
+    .catalog-table th:nth-child(4) { width:165px; }
+    .catalog-table th:nth-child(5) { width:180px; }
+    .catalog-table th:nth-child(6) { width:100px; }
+    .catalog-table th:last-child,.catalog-table td:last-child { width:100px; text-align:right; }
+    .record-table th:nth-child(1),.record-table th:nth-child(2) { width:180px; }
+    .record-table th:nth-child(3),.record-table th:nth-child(4) { width:110px; }
+    .record-table th:last-child { width:260px; }
+    .record-table td:nth-child(1),.record-table td:nth-child(2) { white-space:nowrap; }
+    #catalog tr[data-node] { cursor:pointer; }
+    #catalog tr[data-node]:focus-within { background:var(--accent-soft); }
+    td a.link { font-weight:700; }
+    .message-link { display:inline-block; max-width:100%; border:0; border-radius:2px; padding:0; color:var(--accent); background:none; text-decoration:underline; text-align:left; font:500 .75rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:top; }
+    .message-link:hover { background:none; color:#e4eeea; }
+    .pager { justify-content:space-between; padding:10px 16px; font-size:.77rem; color:var(--muted); border-top:1px solid var(--line); }
+    .badge { display:inline-block; max-width:100%; border:1px solid transparent; border-radius:4px; padding:3px 7px; margin:2px 4px 2px 0; font-size:.71rem; line-height:1.45; font-weight:650; overflow-wrap:anywhere; }
+    .simulated,.unknown { background:#303235; color:#c8c9ca; border-color:#4a4d50; }
+    .physical,.normal { background:#303937; color:#b8cfca; border-color:#56635f; }
+    .warning { background:#35232b; color:#ffb3a6; border-color:#724248; }
+    .stale { background:#30291e; color:#eed09a; border-color:#6e5733; }
+    .card { padding:14px 16px; }
+    .card h2 { margin:0; font-size:1.12rem; overflow-wrap:anywhere; }
+    .node-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; }
+    .node-status { font-size:.86rem; font-weight:650; margin:8px 0; }
+    .node-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .node-actions button { padding:6px 10px; font-size:.77rem; }
+    #selectedNode { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr); gap:16px; align-items:start; }
+    .core-card h3 { margin:0 0 10px; font-size:.86rem; }
+    .values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:10px; }
+    .value { min-width:0; padding:12px 13px; border:1px solid #585c6080; border-radius:11px; background:radial-gradient(ellipse at 0% 0%,#c4d1ca0d,transparent 80%),linear-gradient(125deg,#303335,#292b2e); }
+    .value:first-child { padding-left:13px; }
+    .value small { display:block; color:var(--muted); font-size:.74rem; }
+    .value strong { display:block; margin-top:8px; font-size:1.25rem; font-weight:700; overflow-wrap:anywhere; }
+    .detail-side .values { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .detail-side .value { padding:9px 8px; }
+    .detail-side .value strong { font-size:.9rem; }
+    #backButton { margin-bottom:12px; padding:6px 10px; font-size:.8rem; }
+    .subnav { display:flex; gap:4px; flex-wrap:wrap; margin:18px 0 12px; padding-bottom:0; border-bottom:1px solid var(--line); }
+    .subnav button { border:0; border-bottom:2px solid transparent; border-radius:0; padding:9px 14px; background:transparent; font-size:.84rem; color:var(--muted); }
+    .subnav button.active { border-bottom-color:var(--accent); color:var(--accent); font-weight:750; }
+    .detail-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(250px,1fr); gap:16px; align-items:start; }
+    .detail-grid > .panel,.detail-side > .panel { margin-top:0; }
+    .detail-side { display:grid; gap:12px; min-width:0; }
+    .extra-panel summary { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; font-size:.9rem; font-weight:700; }
+    .chart-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding:10px 16px; }
+    .chart-heading h2 { padding:0; border:0; }
+    .chart-heading .controls { padding:0; }
+    .chart-heading select { max-width:250px; }
+    .chart-wrap { min-width:0; padding:10px 14px 14px; overflow-x:auto; background:#202224; }
+    #chart,#historyChart { display:block; width:100%; height:auto; }
+    .chart-marker { cursor:pointer; }
+    .chart-marker:focus-visible { outline:3px solid #ffaaa2; outline-offset:3px; }
+    .chart-legend { padding:0 16px 10px; font-size:.75rem; color:var(--muted); }
+    #chartEmpty,#historyChartEmpty { text-align:center; padding:14px 8px; color:var(--muted); }
+    .message-details { overflow-wrap:anywhere; }
+    .message-details pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#1d1e20; border:1px solid var(--line); border-radius:4px; padding:12px; font-size:.76rem; }
+    .archive-action { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:0 16px 12px; color:var(--muted); font-size:.8rem; }
+    #openArchive { display:block; margin:0 auto 10px; }
+    .download-link { display:inline-flex; align-items:center; padding:8px 11px; border:1px solid #45474a; border-radius:6px; color:var(--accent); background:#282a2d; font-size:.79rem; font-weight:650; text-decoration:none; }
+    .download-link:hover { background:var(--accent-soft); }
+    .scroll { max-height:420px; overflow:auto; }
+    .row-detail { max-width:420px; }
+    details summary { cursor:pointer; color:var(--accent); }
+    details pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.78rem; }
+    .empty { color:var(--muted); }
+    #areaForm { align-items:flex-end; }
+    #areaForm label { flex:1 1 160px; min-width:0; }
+    #areaForm input { width:100%; }
+    #customDates[hidden],[hidden] { display:none !important; }
+    .quality-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 22px; margin:14px 0; }
+    .quality-fields > div { min-width:0; }
+    .quality-fields dt { color:var(--muted); font-size:.75rem; }
+    .quality-fields dd { margin:4px 0 0; font-size:.86rem; font-weight:650; overflow-wrap:anywhere; }
+    .quality-badges { display:flex; flex-wrap:wrap; gap:4px; }
+    .quality-alert { padding:9px 11px; border-left:3px solid #d5ad6b; background:#30291e; color:#f0d5a4; font-size:.81rem; }
+    .quality-alert.api-alert { border-color:#e08f87; background:#35232b; color:#ffb7b0; }
+    .quality-notes { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:.78rem; }
+    .quality-notes summary { color:var(--muted); }
+    #qualityContent h3 { font-size:.88rem; margin:14px 0 6px; }
+    @media (max-width:980px) { .overview-grid,.detail-grid,#selectedNode { grid-template-columns:minmax(0,1fr); } .stats { grid-template-columns:repeat(4,minmax(0,1fr)); } .values { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 0; } .value:nth-child(3n+1) { padding-left:13px; } }
+    @media (max-width:680px) { header { padding:0 14px; } .header-inner { min-height:76px; flex-wrap:wrap; gap:5px; padding:10px 0; } .topline { justify-content:flex-start; } #status { font-size:.72rem; } main { padding:14px 12px 30px; } .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .stat { min-height:76px; padding:11px 12px; } .quality-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; } .priority-item { grid-template-columns:minmax(0,1fr); grid-template-areas:"name" "badge" "meta"; } .priority-item .badge { justify-self:start; } .chart-wrap svg { min-width:580px; } .pager { align-items:flex-start; gap:8px; } .pager > div { display:flex; flex-wrap:wrap; gap:6px; } }
+    @media (max-width:460px) { .values { grid-template-columns:repeat(2,minmax(0,1fr)); } .value:nth-child(n) { padding-left:12px; } .quality-fields { grid-template-columns:minmax(0,1fr); gap:10px; } #searchForm label,#searchForm label:first-child,#searchForm .filter-field,#searchForm button[type=submit] { max-width:none; min-width:0; width:100%; } .filter-menu { min-width:100%; max-width:100%; } .controls select { max-width:100%; } .node-head { align-items:flex-start; } .node-actions { gap:5px; } .panel h2,.panel-body { padding-left:12px; padding-right:12px; } }
+    @media (prefers-reduced-motion:reduce) { button { transition:none; } }
+    ::selection { background:#4c625b; color:#f4f5f3; }
+    .node-identity { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:.73rem; }
+    .node-identity summary { color:var(--muted); }
+    .value:nth-child(2n) { background:radial-gradient(ellipse at 100% 0%,#c0b9c30f,transparent 85%),linear-gradient(135deg,#303033,#292b2e); }
+    #chart text,#historyChart text { fill:#b4b7bb; }
+    .quality-fields dd { color:#e6e7e5; }
+    .quality-notes .note { font-size:.75rem; }
+
+    .quality-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:0; }
+    .quality-summary > div { min-width:0; }
+    .quality-summary dt { color:var(--muted); font-size:.78rem; }
+    .quality-summary dd { margin:5px 0 0; font-size:1.15rem; font-weight:650; overflow-wrap:anywhere; }
+    .quality-summary .stale { color:#f0d5a4; }
+    .quality-notes summary,.chart-help summary { cursor:pointer; width:fit-content; }
+    .quality-notes[open] summary { margin-bottom:14px; }
+    .chart-help { padding:10px 16px; border-top:1px solid var(--line); font-size:.78rem; color:var(--muted); }
+    .chart-help .chart-legend { padding:0; margin:8px 0; }
+    .chart-help .note { padding:0!important; }
+    #dateFeedback:empty { display:none; }
+    @media (max-width:460px) { .quality-summary { gap:12px; } .quality-summary dd { font-size:.95rem; } }
+    .profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; }
+    .profile-card { padding:16px; min-width:0; }
+    .profile-card h3 { margin:0 0 12px; font-size:.95rem; }
+    .profile-card .values { gap:8px; }
+    .profile-card .value strong { font-size:1.12rem; }
+    .profile-card .unavailable-reading { color:var(--muted); font-size:.82rem; font-weight:500; }
+    .sensor-help { font-size:.7rem; cursor:help; }
+    .sensor-explanation { margin-top:12px; font-size:.78rem; color:var(--muted); }
+    .prediction-card { background:radial-gradient(ellipse at 100% 0%,#b65a6330,transparent 80%),#29282b; }
+    .prediction-name { font-size:1.2rem; }
+    .audit-table { min-width:740px; }
+    @media (max-width:680px) { .profile-grid { grid-template-columns:minmax(0,1fr); } }
+    .message-metadata { margin:0 0 18px; display:grid; gap:12px; }
+    .message-metadata > div { display:grid; grid-template-columns:140px minmax(0,1fr); gap:8px 20px; }
+    .message-metadata dt { color:var(--ink); font-size:.82rem; }
+    .message-metadata dd { margin:0; color:var(--muted); font-size:.82rem; overflow-wrap:anywhere; line-height:1.6; }
+    .message-metadata > div:first-child dd { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .quality-summary dd.stale { background:none; }
+    @media(max-width:580px) { .message-metadata > div { grid-template-columns:minmax(0,1fr); gap:3px; } }
+    .area-editor { display:grid; gap:8px; font-size:.8rem; color:var(--muted); }
+    .area-editor-controls { display:flex; align-items:center; gap:8px; min-width:0; }
+    .area-editor input { width:100%; min-width:0; flex:1; }
+    .area-editor button { flex:none; }
+    .metric-field { width:clamp(220px,27vw,340px); max-width:100%; }
+    .period-field { width:220px; max-width:100%; }
+    .report-controls { overflow:visible; position:relative; z-index:4; }
+    .metric-field .filter-menu,.period-field .filter-menu { min-width:100%; width:100%; max-width:calc(100vw - 48px); }
+    .filter-menu button { white-space:normal; overflow-wrap:anywhere; }
+    .filter-picker[open] { z-index:30; }
+    section[aria-label="Grafik pengukuran"],section[aria-label="Grafik riwayat"],section[aria-label="Pilih tanggal"] { overflow:visible; }
+    @media(max-width:460px) { .metric-field,.period-field { width:100%; } .area-editor-controls { flex-wrap:wrap; } }
+
+    /* Reviewed UI refinements, November 2026. Mobile cards share the catalog data. */
+    .catalog-cards { display:none; }
+    .catalog-node-card { min-width:0; padding:14px; border:1px solid var(--line); border-radius:10px; background:linear-gradient(130deg,#2b2e30,#252729); }
+    .catalog-card-heading { display:flex; flex-wrap:wrap; gap:7px 14px; align-items:center; justify-content:space-between; }
+    .catalog-card-heading h3 { margin:0; font-size:.95rem; overflow-wrap:anywhere; }
+    .catalog-card-fields { margin:14px 0; display:grid; gap:9px; }
+    .catalog-card-fields > div { display:grid; grid-template-columns:105px minmax(0,1fr); gap:8px; }
+    .catalog-card-fields dt { font-size:.75rem; color:var(--muted); }
+    .catalog-card-fields dd { margin:0; font-size:.79rem; overflow-wrap:anywhere; }
+    .profile-grid { margin-bottom:16px; }
+    .battery-card,.environment-card,.diagnostic-panel { grid-column:1 / -1; }
+    .environment-card .values { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .core-card .values { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .anomaly-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:10px; padding:12px 16px; }
+    .anomaly-card { min-width:0; display:grid; gap:5px; padding:14px; border:1px solid #814e50; border-radius:9px; background:radial-gradient(ellipse at 100% 0%,#a74d4e40,transparent 85%),#30282b; }
+    .anomaly-card strong { color:#ffd0c8; font-size:.95rem; overflow-wrap:anywhere; }
+    .anomaly-node { font-size:.76rem; overflow-wrap:anywhere; }
+    .anomaly-empty { margin:0; font-size:.8rem; color:var(--muted); }
+    .priority-anomalies { display:block; color:inherit; text-decoration:none; border-bottom:1px solid var(--line); }
+    .priority-anomalies .anomaly-grid { padding:12px 0; }
+    .report-controls .controls { gap:12px; }
+    .report-controls .note:empty { display:none; }
+    .chart-wrap { overflow-x:hidden; }
+    #chart,#historyChart { min-width:0; max-width:100%; }
+    .filter-menu { min-width:100%; max-width:min(320px,calc(100vw - 48px)); }
+    @media (max-width:700px) {
+      #catalogTableWrap { display:none; }
+      .catalog-cards { display:grid; gap:10px; padding:0 12px 12px; }
+      #searchForm { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+      #searchForm label:first-child,#searchForm .filter-field { min-width:0; max-width:none; width:100%; }
+      button,.download-link,.filter-picker summary { min-height:44px; }
+      .profile-grid { gap:12px; }
+      .profile-card { padding:12px; }
+      .profile-card .values { gap:8px; }
+      .profile-card .value { padding:10px; }
+      .profile-card .value strong { font-size:1.06rem; }
+      .environment-card .values { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .environment-card .value:last-child { grid-column:1 / -1; }
+      .quality-summary { grid-template-columns:minmax(0,1fr); gap:12px; }
+      .quality-summary > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+      .quality-summary dd { margin:0; }
+      .chart-wrap svg { min-width:0; }
+      .message-metadata > div { grid-template-columns:minmax(0,1fr); gap:3px; }
+      .report-controls .filter-field { flex:1 1 180px; min-width:0; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="header-inner"><div class="brand"><h1>AURORA</h1></div><div class="topline"><p id="status" hidden><span id="statusState" role="status" aria-live="polite"></span></p></div></div></header>
+  <main>
+    <section id="overview" aria-label="Semua PJUTS">
+      <div class="overview-grid">
+        <section class="panel" aria-label="Node yang perlu dicek">
+          <div class="priority-head"><h2>Perlu perhatian</h2><span id="priorityCount" class="priority-count"></span></div>
+          <div id="priorityList" class="priority-list"></div>
+        </section>
+        <div id="stats" class="stats" aria-label="Ringkasan kondisi PJUTS"></div>
+      </div>
+      <section id="catalogPanel" class="panel" aria-label="Daftar PJUTS"><h2>Daftar PJUTS</h2>
+        <form id="searchForm" class="controls">
+          <label>Cari node<input id="searchInput" type="search" placeholder="Cari PJUTS"></label>
+          <div class="filter-field"><span>Wilayah</span><select id="areaFilter" hidden><option value="">Semua wilayah</option></select><details id="areaPicker" class="filter-picker"><summary aria-label="Wilayah: Semua wilayah"><span>Semua wilayah</span></summary><div id="areaChoices" class="filter-menu"></div></details></div>
+          <div class="filter-field"><span>Kondisi</span><select id="statusFilter" hidden><option value="all">Semua kondisi</option><option value="anomaly">Anomali terbaru</option><option value="stale">Belum ada kiriman baru</option><option value="empty">Belum ada data</option></select><details id="statusPicker" class="filter-picker"><summary aria-label="Kondisi: Semua kondisi"><span>Semua kondisi</span></summary><div id="statusChoices" class="filter-menu"></div></details></div>
+          <button type="submit">Terapkan</button>
+        </form>
+        <div id="areaStrip" class="area-strip" aria-label="Wilayah"></div>
+        <p id="catalogNote" class="note" style="padding:0 19px"></p>
+        <div id="catalogTableWrap" class="table-wrap" tabindex="0" aria-label="Tabel daftar PJUTS"><table class="catalog-table"><thead><tr><th>PJUTS</th><th>Wilayah</th><th>Kondisi</th><th>Kiriman terakhir</th><th>Pembacaan terakhir</th><th>Sumber data</th><th>Pengukuran</th></tr></thead><tbody id="catalog"></tbody></table></div>
+        <div id="catalogCards" class="catalog-cards" role="list" aria-label="Daftar PJUTS"></div>
+        <div class="pager"><span id="catalogPage"></span><div><button id="catalogPrev" type="button">Sebelumnya</button> <button id="catalogNext" type="button">Berikutnya</button></div></div>
+      </section>
+    </section>
+    <section id="detailView" aria-label="Detail node" hidden>
+      <button id="backButton" type="button">← Daftar</button>
+      <div id="selectedNode"></div>
+      <section id="activeAnomalyPanel" class="panel" aria-label="Deteksi anomali"><h2>Deteksi anomali</h2><div id="activeAnomalies" class="anomaly-grid"></div></section>
+      <div id="profileReadings" class="profile-grid" hidden></div>
+      <section class="panel" aria-label="Kualitas data"><h2>Kualitas data</h2><div id="qualityContent" class="panel-body"></div></section>
+      <div class="controls"><button id="refreshReports" type="button">Perbarui laporan</button><span id="reportFreshness" class="note" role="status"></span></div>
+      <div class="subnav" role="tablist" aria-label="Bagian detail PJUTS"><button id="conditionTab" type="button" role="tab" aria-controls="conditionView" aria-selected="true" class="active">Grafik</button><button id="historyTab" type="button" role="tab" aria-controls="historyView" aria-selected="false">Riwayat</button></div>
+        <section class="panel report-controls" aria-label="Periode laporan"><div class="controls">
+          <div class="filter-field period-field"><span>Periode</span><select id="windowFilter" hidden aria-label="Periode"><option value="24h">24 jam terakhir</option><option value="7d">7 hari terakhir</option><option value="30d">30 hari terakhir</option><option value="today">Hari ini</option><option value="month">Bulan ini</option><option value="custom">Pilih tanggal</option><option value="all">Semua waktu</option></select><details id="windowPicker" class="filter-picker"><summary><span></span></summary><div id="windowChoices" class="filter-menu"></div></details></div>
+          <div id="customDates" class="inline" hidden><label>Dari<input id="dateFrom" type="date"></label><label>Sampai<input id="dateTo" type="date"></label><button id="applyDates" type="button">Tampilkan</button></div>
+          <a id="exportCsv" class="download-link" href="#" download>Unduh CSV</a>
+        </div><p id="dateFeedback" class="note" role="status" style="padding:0 19px"></p><div id="archivePrompt" class="archive-action" hidden><span id="archiveText"></span><button id="showArchive" type="button">Lihat seluruh histori</button></div></section>
+      <section id="conditionView" role="tabpanel" aria-labelledby="conditionTab">
+        <div class="detail-grid">
+          <section class="panel" aria-label="Grafik pengukuran"><div class="chart-heading"><h2>Grafik pengukuran</h2><div class="controls"><div class="filter-field metric-field"><span>Grafik</span><select id="metricFilter" hidden aria-label="Grafik"></select><details id="metricPicker" class="filter-picker"><summary><span></span></summary><div id="metricChoices" class="filter-menu"></div></details></div></div></div><p class="note" id="chartNote" style="padding:0 19px"></p><div class="chart-wrap"><svg id="chart" viewBox="0 0 760 270" role="group" aria-label="Grafik pengukuran"></svg><p id="chartEmpty" hidden></p><button id="openArchive" type="button" hidden>Lihat seluruh histori</button></div></section>
+          <div class="detail-side">
+            <details class="panel extra-panel"><summary>Koneksi</summary><div id="communication" class="panel-body"></div></details>
+            <details id="extraDetails" class="panel extra-panel"><summary>Metrik tambahan</summary><div id="extraValues" class="panel-body"></div></details>
+            <details class="panel extra-panel" open><summary>Wilayah</summary><div class="panel-body">
+              <form id="areaForm" class="area-editor">
+                <label for="areaInput">Wilayah PJUTS</label>
+                <div class="area-editor-controls"><input id="areaInput" type="text" readonly aria-label="Wilayah PJUTS" maxlength="80" autocomplete="off"><button id="areaSave" type="submit" hidden disabled>Simpan</button></div>
+              </form>
+              <p id="areaFeedback" class="note" role="status"></p>
+            </div></details>
+          </div>
+        </div>
+
+      </section>
+      <section id="historyView" role="tabpanel" aria-labelledby="historyTab" hidden>
+
+        <section class="panel" aria-label="Grafik riwayat"><h2>Grafik riwayat</h2><div class="controls"><div class="filter-field metric-field"><span>Metrik</span><select id="historyMetricFilter" hidden aria-label="Metrik"></select><details id="historyMetricPicker" class="filter-picker"><summary><span></span></summary><div id="historyMetricChoices" class="filter-menu"></div></details></div></div><p class="note" id="historyChartNote" style="padding:0 19px"></p><div class="chart-wrap"><svg id="historyChart" viewBox="0 0 760 270" role="group" aria-label="Grafik riwayat"></svg><p id="historyChartEmpty" hidden></p></div></section>
+        <section id="selectedMessage" class="panel" aria-label="Detail pesan" hidden><h2>Detail pesan terpilih</h2><div id="messageContent" class="panel-body message-details"></div></section>
+        <section class="panel" aria-label="Kejadian anomali"><h2>Anomali dilaporkan</h2><p class="note" id="anomalyNote" style="padding:0 19px"></p><div class="table-wrap scroll" tabindex="0" aria-label="Tabel riwayat; geser untuk kolom lain"><table class="record-table"><thead><tr><th>Waktu ukur</th><th>Waktu diterima</th><th>Sumber</th><th>Kode</th><th>Message ID & detail</th></tr></thead><tbody id="anomalies"></tbody></table></div><div class="pager"><span id="anomalyPage">Halaman 1</span><div><button id="anomalyNewer" type="button">Lebih baru</button> <button id="anomalyOlder" type="button">Lebih lama</button></div></div></section>
+        <section class="panel" aria-label="Histori pengukuran"><h2>Histori pengukuran</h2><p class="note" id="historyNote" style="padding:0 19px"></p><div class="table-wrap scroll" tabindex="0" aria-label="Tabel riwayat; geser untuk kolom lain"><table class="record-table"><thead><tr><th>Waktu ukur</th><th>Waktu diterima</th><th>Sumber</th><th>Anomali</th><th>Message ID</th></tr></thead><tbody id="history"></tbody></table></div><div class="pager"><span id="historyPage">Halaman 1</span><div><button id="historyNewer" type="button">Lebih baru</button> <button id="historyOlder" type="button">Lebih lama</button></div></div></section>
+      </section>
+    </section>
+  </main>
+  <script type="module">
+    import { RefreshLoop, singleFlight } from "/refresh-loop.js";
+    import { QualityPanel } from "/quality-view.js";
+    import { DEVICE_PROFILE, DEVICE_METRICS, VISIBLE_DEVICE_METRICS, isVisibleMeasurement, isDemoMeasurement, sourceLabel } from "/device-model.js";
+    import { primaryDeviceGrid, renderDeviceGroups, renderAnomalyCards, reportedAnomalies } from "/device-view.js";
+    const $=id=>document.getElementById(id), STALE_MS=60000;
+    const qualityPanel = new QualityPanel($("qualityContent"),(url,options)=>fetch(apiPath(url),options));
+    let readingGroupsKey=null,latestError=null,latestReady=false,latestSerial=0,reportsBusy=false,latestController=null;
+    const flight=singleFlight();
+    function nodeRevision(node){return JSON.stringify([node.total_messages,node.last_received_at_ms,node.measurement?.message_id??null]);}
+    function apiPath(path){return path;}
+    function configureReadings(){
+      for(const id of ["metricFilter","historyMetricFilter"]){const select=$(id);select.replaceChildren();for(const field of VISIBLE_DEVICE_METRICS){const option=el("option",field.group+" · "+field.label+(field.unit?" ("+field.unit+")":""));option.value=field.key;select.append(option);}select.value="lux_ambient";}
+      renderDetailPickers();
+    }
+    function renderReadingGroups(){
+      $("profileReadings").hidden=false;
+      const key=JSON.stringify([selectedNode,detail?.node?.measurement,latestError]);
+      if(key!==readingGroupsKey){readingGroupsKey=key;renderDeviceGroups($("profileReadings"),detail?.node?.measurement);}
+    }
+    const extraMetrics=[["device_status","Status perangkat",""]];
+    let view="overview",subview="condition",historyVisited=false,catalog=null,detail=null,selectedNode=null,catalogPage=1,catalogSearch="",catalogArea="",catalogStatus="all";
+    let historyPages=[null],anomalyPages=[null],historyIndex=0,anomalyIndex=0,lastLoadedAt=null,lastError=null,catalogError=null,requestSerial=0,catalogSerial=0,catalogController=null;
+    let trend=null,trendKey=null,trendError=null,trendSerial=0,messageSerial=0;
+    let catalogRenderKey=null,nodeRenderKey=null,historyRenderKey=null,anomalyRenderKey=null,chartRenderKey=null,areaDirty=false,areaSaving=false;
+    function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
+    function time(ms){if(!Number.isSafeInteger(ms)||ms<=0||ms>8640000000000000)return"—";const date=new Date(ms);return date.toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})+" ["+date.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"})+"]";}
+    function tzName(){try{return new Intl.DateTimeFormat("id-ID",{timeZoneName:"short"}).formatToParts(new Date()).find(p=>p.type==="timeZone")?.value||"";}catch(e){return"";}}
+    function age(ms){if(!Number.isSafeInteger(ms)||ms<=0||ms>8640000000000000)return"waktu tidak valid";if(ms>Date.now())return"waktu di masa depan";const s=Math.floor((Date.now()-ms)/1000);if(s<60)return s+" detik";if(s<3600)return Math.floor(s/60)+" menit";if(s<86400)return Math.floor(s/3600)+" jam";const days=Math.floor(s/86400),hours=Math.floor((s%86400)/3600);return days+" hari"+(days<3&&hours?" "+hours+" jam":"");}
+    function badge(text,cls){const b=el("span",text,"badge "+cls);if(cls==="stale")b.title="Belum ada kiriman dalam 60 detik; ini belum memastikan perangkat offline.";return b;}
+    function source(item){return sourceLabel(item);}
+    function nodeLabel(id){return id;}
+    function areaLabel(code){return code==="__unassigned__"?"Belum ditetapkan":code;}
+    function region(node){return node?.area_code||"Belum ditetapkan";}
+    function searchKey(value){return value.trim();}
+    function val(item,key){const x=item?.values?.[key]??item?.link?.[key];return x===undefined||x===null?"—":x===true?"Ya":x===false?"Tidak":x;}
+    const numberFormat=new Intl.NumberFormat("id-ID",{maximumSignificantDigits:8});
+    function displayNumber(value){return typeof value==="number"?numberFormat.format(value):value;}
+    function reading(item){if(!item)return"—";const parts=[],v=item.values;if(Number.isFinite(v?.lux_lamp))parts.push("Cahaya "+displayNumber(v.lux_lamp)+" lx");else if(Number.isFinite(v?.lux_ambient))parts.push("Cahaya sekitar "+displayNumber(v.lux_ambient)+" lx");if(Number.isFinite(v?.system_voltage))parts.push("Tegangan "+displayNumber(v.system_voltage)+" V");else if(Number.isFinite(v?.temperature_ambient))parts.push("Suhu "+displayNumber(v.temperature_ambient)+" °C");return parts.join(" · ")||"Pembacaan tersedia";}
+    function empty(body,cols,message){const row=el("tr"),cell=el("td",message,"empty");cell.colSpan=cols;row.append(cell);body.append(row);}
+    function status(){const x=$("status"),error=view==="overview"?catalogError:(latestError||lastError||trendError||qualityPanel.error);x.hidden=!error;x.classList.toggle("error",!!error);$("statusState").textContent=error?"Gagal memuat · data belum diperbarui":"";$("statusState").title=error||"";}
+    function nodeCondition(n){if(!n?.measurement)return["Belum ada telemetri perangkat","unknown"];if(n.measurement.values?.anomaly_detected===true)return["Anomali dilaporkan","warning"];const ts=n.measurement.ts,r=n.last_received_at_ms,now=Date.now();if(!Number.isSafeInteger(ts)||ts<=0||ts>now||!Number.isSafeInteger(r)||r<=0||r>now)return["Periksa waktu data","warning"];if(now-r>STALE_MS)return["Belum ada kiriman baru","stale"];if(now-ts>STALE_MS)return["Pengukuran lama","stale"];return["Pengukuran terbaru","normal"];}
+    function show(viewName){view=viewName;$("overview").hidden=view!=="overview";$("detailView").hidden=view!=="detail";if(view==="detail"){loadDetail();loadLatest();}else loadCatalog();window.scrollTo(0,0);}
+    function showSub(name,push=false){
+      if(name!=="condition"&&name!=="history")return;
+      const firstHistory=name==="history"&&!historyVisited;
+      subview=name;
+      $("conditionView").hidden=name!=="condition";$("historyView").hidden=name!=="history";
+      for(const [tab,active] of [["conditionTab",name==="condition"],["historyTab",name==="history"]]){$(tab).classList.toggle("active",active);$(tab).setAttribute("aria-selected",String(active));$(tab).tabIndex=active?0:-1;}
+      if(firstHistory){historyVisited=true;$("windowFilter").value="all";$("customDates").hidden=true;resetPages();}
+      if(push&&view==="detail"&&selectedNode&&location.pathname+location.search!==nodeUrl(selectedNode,name))history.pushState({node:selectedNode,tab:name},"",nodeUrl(selectedNode,name));
+      if(view==="detail"&&name==="history"&&firstHistory){loadDetail();loadTrend();}
+      renderDetailPickers();
+    }
+    function renderStats(){const s=catalog?.summary||{};const items=[["Anomali terakhir",s.latest_anomaly_nodes,"anomaly"],["Belum ada kiriman baru",s.stale_demo_nodes,"stale"],["Belum ada data",s.empty_nodes,"empty"],["Total PJUTS",s.nodes,"all"]];const root=$("stats");root.replaceChildren();for(const [label,number,filter] of items){const box=el("button",undefined,"stat"+(filter==="anomaly"&&Number(number)>0?" stat-alert":""));box.type="button";box.append(el("small",label),el("strong",number??"—"));box.addEventListener("click",()=>{$("statusFilter").value=filter;applyFilters();$("catalogPanel").scrollIntoView({block:"start",behavior:"smooth"});});root.append(box);}}
+    function renderAttention(){const root=$("priorityList"),items=catalog?.attention||[],total=catalog?.summary?.attention_nodes;root.replaceChildren();$("priorityCount").textContent=total===undefined?"—":total+" / "+(catalog?.summary?.nodes??"—")+" PJUTS";if(!items.length){root.append(el("p",catalogError?"Daftar belum dapat diperbarui.":"Tidak ada PJUTS yang perlu perhatian.","priority-empty"));return;}for(const n of items){const [label,cls]=nodeCondition(n),link=el("a",undefined,"priority-item "+cls);link.title=n.origin_node_id;link.href=nodeUrl(n.origin_node_id);const result=reportedAnomalies(n.measurement);
+      if(result.reports.length){const holder=el("div",undefined,"anomaly-grid");renderAnomalyCards(holder,result,{node:nodeLabel(n.origin_node_id),measuredAt:time(n.measurement.ts),stale:Date.now()-n.measurement.ts>STALE_MS});link.className="priority-anomalies";link.append(holder);}else link.append(el("strong",nodeLabel(n.origin_node_id)),badge(label,cls));link.addEventListener("click",e=>{e.preventDefault();selectNode(n.origin_node_id);});root.append(link);}if(Number(total)>items.length)root.append(el("p",items.length+" dari "+total+" PJUTS ditampilkan.","note"));}
+    function renderFilterPicker(selectId,pickerId,choicesId,label,onChange){
+      const select=$(selectId),picker=$(pickerId),summary=picker.querySelector("summary"),choices=$(choicesId),current=select.options[select.selectedIndex]||select.options[0];
+      summary.querySelector("span").textContent=current.textContent;
+      summary.setAttribute("aria-label",label+": "+current.textContent);
+      choices.replaceChildren();
+      for(const option of select.options){
+        const button=el("button",option.textContent);button.type="button";button.setAttribute("aria-label",option.textContent);
+        button.setAttribute("aria-pressed",String(option.value===select.value));
+        button.addEventListener("click",()=>{const changed=select.value!==option.value;select.value=option.value;renderFilterPicker(selectId,pickerId,choicesId,label,onChange);picker.open=false;summary.focus();if(changed&&onChange)onChange();});
+        choices.append(button);
+      }
+    }
+    function renderDetailPickers(){
+      renderFilterPicker("metricFilter","metricPicker","metricChoices","Grafik",()=>changeMetric("metricFilter","historyMetricFilter"));
+      renderFilterPicker("historyMetricFilter","historyMetricPicker","historyMetricChoices","Metrik",()=>changeMetric("historyMetricFilter","metricFilter"));
+      renderFilterPicker("windowFilter","windowPicker","windowChoices","Periode",handleRangeSelection);
+    }
+    function renderAreaEditor(){
+      const editable=detail?.area_editable===true;
+      $("areaInput").readOnly=!editable||areaSaving;
+      $("areaSave").hidden=!editable;$("areaSave").disabled=!editable||areaSaving||!areaDirty;
+      $("areaSave").textContent=areaSaving?"Menyimpan…":"Simpan";
+    }
+    async function saveArea(){
+      if(detail?.area_editable!==true||areaSaving||!areaDirty)return;
+      const node=selectedNode,value=$("areaInput").value.trim();
+      if(!value||value.length>80||/[\u0000-\u001f\u007f]/.test(value)){$("areaFeedback").textContent="Isi nama wilayah (maksimal 80 karakter).";return;}
+      areaSaving=true;renderAreaEditor();$("areaFeedback").textContent="";
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        const response=await fetch("/__local/node-area",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({node,area_code:value}),signal:controller.signal});
+        if(!response.ok)throw Error("HTTP "+response.status);
+        const result=await response.json();if(selectedNode!==node)return;
+        detail.node.area_code=result.area_code;areaDirty=false;$("areaInput").value=result.area_code;nodeRenderKey=null;renderNode();$("areaFeedback").textContent="Wilayah tersimpan.";
+      }catch(error){if(selectedNode===node)$("areaFeedback").textContent="Wilayah belum tersimpan: "+(error.name==="AbortError"?"waktu tunggu habis":error.message);}
+      finally{clearTimeout(timeout);if(selectedNode===node){areaSaving=false;renderAreaEditor();}}
+    }
+    function groupedAreas(){
+      const groups=new Map();
+      for(const area of catalog?.areas||[]){const code=area.area_code||"__unassigned__",entry=groups.get(code)||{area_code:code,nodes:0,latest_anomaly_nodes:0};entry.nodes+=Number(area.nodes)||0;entry.latest_anomaly_nodes+=Number(area.latest_anomaly_nodes)||0;groups.set(code,entry);}
+      return [...groups.values()];
+    }
+    function renderAreas(){
+      const select=$("areaFilter"),old=select.value,areas=groupedAreas();select.replaceChildren(new Option("Semua wilayah",""));
+      for(const area of areas)select.add(new Option(areaLabel(area.area_code)+" ("+area.nodes+")",area.area_code));
+      select.value=old||catalogArea;renderFilterPicker("areaFilter","areaPicker","areaChoices","Wilayah");
+      const strip=$("areaStrip");strip.replaceChildren();
+      strip.hidden=true;
+    }
+    function mobileNodeCard(n){
+      const card=el("article",undefined,"catalog-node-card");card.setAttribute("role","listitem");
+      const heading=el("div",undefined,"catalog-card-heading"),[label,cls]=nodeCondition(n);
+      heading.append(el("h3",nodeLabel(n.origin_node_id)),badge(label,cls));card.append(heading);
+      const fields=el("dl",undefined,"catalog-card-fields");
+      for(const [name,value] of [["Wilayah",region(n)],["Kiriman terakhir",n.last_received_at_ms?time(n.last_received_at_ms):"—"],["Pembacaan",reading(n.measurement)]]){const row=el("div");row.append(el("dt",name),el("dd",value));fields.append(row);}
+      card.append(fields);const link=el("a","Buka detail","download-link");link.href=nodeUrl(n.origin_node_id);link.setAttribute("aria-label","Buka detail "+n.origin_node_id);
+      link.addEventListener("click",event=>{event.preventDefault();selectNode(n.origin_node_id);});card.append(link);return card;
+    }
+    function renderCatalog(){const key=JSON.stringify([catalogPage,catalogArea,catalogStatus,catalogSearch,catalogError,catalog]);if(key===catalogRenderKey){status();return;}catalogRenderKey=key;renderAttention();renderStats();renderAreas();const body=$("catalog"),cards=$("catalogCards");body.replaceChildren();cards.replaceChildren();for(const n of catalog?.nodes||[]){cards.append(mobileNodeCard(n));const row=el("tr"),cell=el("td"),link=el("a",nodeLabel(n.origin_node_id),"link");row.dataset.node=n.origin_node_id;link.title=n.origin_node_id;link.href=nodeUrl(n.origin_node_id);link.addEventListener("click",e=>{e.preventDefault();selectNode(n.origin_node_id);});row.addEventListener("click",e=>{if(e.target.closest("a"))return;selectNode(n.origin_node_id);});cell.append(link);const [label,cls]=nodeCondition(n);row.append(cell,el("td",region(n)));const state=el("td");state.append(badge(label,cls));const received=el("td");if(n.last_received_at_ms){const relative=el("span",age(n.last_received_at_ms));relative.dataset.ageMs=n.last_received_at_ms;received.append(relative," lalu",el("small",time(n.last_received_at_ms)));}else received.textContent="—";row.append(state,received,el("td",reading(n.measurement)),el("td",source(n.measurement)),el("td",n.total_messages));body.append(row);}if(!catalog?.nodes?.length){const message=catalogError?"Daftar perangkat belum dapat diambil.":"Tidak ada node untuk pilihan ini.";empty(body,7,message);cards.append(el("p",message,"empty"));}const total=catalog?.total||0;$("catalogPage").textContent="Halaman "+catalogPage+" dari "+Math.max(1,Math.ceil(total/20));$("catalogPage").closest(".pager").hidden=total<=20;$("catalogPrev").disabled=catalogPage<=1;$("catalogNext").disabled=catalogPage*20>=total;$("catalogNote").textContent=catalogError?"Daftar belum diperbarui · "+catalogError:"";status();}
+    function updateRelativeAges(){for(const item of document.querySelectorAll("[data-age-ms]"))item.textContent=age(Number(item.dataset.ageMs));}
+    function metricGrid(item,definitions){const grid=el("div",undefined,"values");for(const [key,label,unit] of definitions){if(!Object.hasOwn(item?.values||{},key)&&!Object.hasOwn(item?.link||{},key))continue;const box=el("div",undefined,"value"),v=val(item,key);box.append(el("small",label),el("strong",v==="—"?v:displayNumber(v)+(unit?" "+unit:"")));grid.append(box);}return grid;}
+    function renderNode(){
+      const readingError=latestError||(!latestReady?lastError:null);
+      const area=$("selectedNode"),n=detail?.node,item=n?.measurement;
+      const knownProfile=isVisibleMeasurement(item)&&item.values?.telemetry_profile===DEVICE_PROFILE;
+      const state=!n?["Memuat telemetri…","unknown"]:!item?["Belum ada telemetri perangkat","unknown"]:!knownProfile?["Format telemetri belum didukung","warning"]:nodeCondition(n);
+      const key=JSON.stringify([selectedNode,n,readingError,state]);if(key===nodeRenderKey){updateRelativeAges();return;}nodeRenderKey=key;area.replaceChildren();if(!selectedNode)return;
+      const card=el("article",undefined,"card"),head=el("div",undefined,"node-head");head.append(el("h2",nodeLabel(selectedNode)),badge(readingError?"Data belum diperbarui":state[0],readingError?"warning":state[1]));card.append(head);
+      const identity=el("details",undefined,"node-identity");identity.append(el("summary","Identitas"),el("p","ID: "+selectedNode+(n?" · "+region(n):""),"meta"));card.append(identity);
+      if(isDemoMeasurement(item))head.append(badge("Simulasi ESP32","unknown"));
+      if(readingError)card.append(el("p","Dashboard gagal mengambil data; pembacaan belum diperbarui.","node-status error"));
+      const actions=el("div",undefined,"node-actions");
+      if(item){const message=el("button","Detail pesan");message.type="button";message.addEventListener("click",()=>openMessage(item.message_id));actions.append(message);}
+      for(const [label,action] of [["Histori",showAllHistory]]){const button=el("button",label);button.type="button";button.addEventListener("click",action);actions.append(button);}card.append(actions);area.append(card);
+      const core=el("section",undefined,"card core-card");core.setAttribute("aria-label","Metrik utama");core.append(el("h3","Lampu"));
+      core.append(primaryDeviceGrid(item));area.append(core);
+    }
+    function renderActiveAnomalies(){const item=detail?.node?.measurement;renderAnomalyCards($("activeAnomalies"),reportedAnomalies(item),{node:selectedNode||"",measuredAt:item?time(item.ts):"",stale:!!item&&(!Number.isSafeInteger(item.ts)||item.ts>Date.now()||Date.now()-item.ts>STALE_MS)});}
+    function renderAux(){
+      $("communication").closest("details").hidden=!["sender_node_id","rssi","snr","hop_count"].some(key=>detail?.node?.measurement?.link?.[key]!=null||detail?.node?.measurement?.values?.[key]!=null);
+      $("extraDetails").hidden=!extraMetrics.some(([key])=>Object.hasOwn(detail?.node?.measurement?.values||{},key));
+      const communication=$("communication"),extra=$("extraValues"),item=detail?.node?.measurement;
+      communication.replaceChildren();extra.replaceChildren();
+      if(!item){communication.append(el("p","Belum ada data komunikasi untuk ditampilkan.","meta"));extra.append(el("p","Belum ada metrik tambahan.","meta"));return;}
+      const link=item.link&&typeof item.link==="object"?item.link:null;
+      if(link?.sender_node_id)communication.append(el("p","Pengirim hop terakhir: "+link.sender_node_id,"meta"));
+      communication.append(metricGrid(item,[["rssi","LoRa RSSI","dBm"],["snr","LoRa SNR","dB"],["hop_count","Jumlah hop",""]]));
+      extra.append(metricGrid(item,extraMetrics));
+    }
+    function tick(v,step){if(Math.abs(v)>=1000)return new Intl.NumberFormat("id-ID",{notation:"compact",maximumFractionDigits:1}).format(v);let d=1;if(step>0){d=6;for(let k=0;k<=6;k++){const x=step*10**k;if(Math.abs(x-Math.round(x))<1e-9){d=k;break;}}}return new Intl.NumberFormat("id-ID",{maximumFractionDigits:d}).format(v);}
+    function svg(tag,attrs,text){const x=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));if(text!==undefined)x.textContent=text;return x;}
+    function renderChart(){const key=JSON.stringify([trendKey,trend,trendError,detail?.node?.total_messages,detail?.node?.measurement?.ts,$("windowFilter").value]);if(key===chartRenderKey)return;chartRenderKey=key;const active=document.activeElement,chartId=active?.closest("svg")?.id,messageId=active?.dataset?.messageId;drawTrendChart("chart","chartEmpty","chartNote");drawTrendChart("historyChart","historyChartEmpty","historyChartNote");if(chartId&&messageId){const marker=[...$(chartId).querySelectorAll(".chart-marker")].find(item=>item.dataset.messageId===messageId);marker?.focus({preventScroll:true});}}
+    function drawTrendChart(chartId,emptyId,noteId){
+      const chart=$(chartId),placeholder=$(emptyId),note=$(noteId),buckets=trend?.buckets||[];
+      chart.replaceChildren();
+      const metricLabel=$("metricFilter").selectedOptions[0].textContent;
+      note.textContent=trendError?"Grafik belum diperbarui: "+trendError:!trend?"":trend.total_messages?trend.total_messages+" pengukuran":"";
+      if(trend?.calculated_at_ms)note.textContent+=(note.textContent?" · ":"")+"Dihitung "+time(trend.calculated_at_ms);
+      if(trend?.total_messages&&!buckets.some(bucket=>bucket.sample_count>0&&Number.isFinite(bucket.avg_value))){chart.setAttribute("hidden","");placeholder.hidden=false;placeholder.textContent="Nilai metrik belum tersedia pada periode ini.";if(chartId==="chart")$("openArchive").hidden=true;return;}
+      if(!trend||!trend.total_messages){const archived=!!trend&&!trendError&&detail?.node?.total_messages>0&&$("windowFilter").value!=="all",unsent=!!trend&&!trendError&&!archived&&detail?.node?.total_messages>0;chart.setAttribute("hidden","");placeholder.hidden=false;placeholder.textContent=trendError?"Grafik belum tersedia.":archived?"Tidak ada pengukuran pada periode ini.":unsent?"Metrik ini belum dikirim perangkat ini":trend?"Belum ada pengukuran untuk ditampilkan.":"Memuat grafik…";if(chartId==="chart")$("openArchive").hidden=!archived;return;}
+      if(chartId==="chart")$("openArchive").hidden=true;
+      chart.removeAttribute("hidden");placeholder.hidden=true;
+      const width=Math.max(280,Math.min(760,(chart.parentElement?.clientWidth||788)-28));
+      chart.setAttribute("viewBox","0 0 "+width+" 270");
+      const x0=48,x1=width-16,y0=23,y1=223,from=trend.range.from,to=trend.range.to;
+      const gradientId=chartId+"AuroraLine",defs=svg("defs",{}),gradient=svg("linearGradient",{id:gradientId,gradientUnits:"userSpaceOnUse",x1:x0,y1:0,x2:x1,y2:0});
+      gradient.append(svg("stop",{offset:"0%","stop-color":"#80d6d1"}),svg("stop",{offset:"52%","stop-color":"#80d6d1"}),svg("stop",{offset:"100%","stop-color":"#80d6d1"}));defs.append(gradient);chart.append(defs);
+      const px=t=>x0+(t-from)/Math.max(1,to-from)*(x1-x0);
+      const numeric=buckets.filter(b=>b.sample_count>0&&Number.isFinite(b.avg_value));
+      let minY=numeric.length?Math.min(...numeric.map(b=>b.min_value)):0;
+      let maxY=numeric.length?Math.max(...numeric.map(b=>b.max_value)):1;
+      if(minY===maxY){minY-=1;maxY+=1;}
+      const pad=(maxY-minY)*.08;minY-=pad;maxY+=pad;
+      const py=v=>y1-(v-minY)/(maxY-minY)*(y1-y0);
+      if(numeric.length){
+        for(let i=0;i<=4;i++){const y=y1-(y1-y0)*i/4,v=minY+(maxY-minY)*i/4;chart.append(svg("line",{x1:x0,y1:y,x2:x1,y2:y,stroke:"#28394f"}),svg("text",{x:3,y:y+4,fill:"#a3b5cb","font-size":11},tick(v,(maxY-minY)/4)));}
+        let previous=null;
+        for(const bucket of numeric){
+          const x=px((bucket.first_ts+bucket.last_ts)/2),y=py(bucket.avg_value);
+          if(previous&&bucket.bucket===previous.bucket+1)chart.append(svg("line",{x1:previous.x,y1:previous.y,x2:x,y2:y,stroke:"url(#"+gradientId+")","stroke-width":2.8,"stroke-linecap":"round"}));
+          chart.append(svg("line",{x1:x,y1:py(bucket.min_value),x2:x,y2:py(bucket.max_value),stroke:"#5b8195","stroke-width":2}));
+          const dot=svg("circle",{cx:x,cy:y,r:3.5,fill:"#287aa9"});
+          dot.append(svg("title",{},bucket.sample_count+" nilai "+metricLabel+" · rata-rata "+Number(bucket.avg_value.toFixed(2))+" · min "+bucket.min_value+" · maks "+bucket.max_value));chart.append(dot);
+          previous={x,y,bucket:bucket.bucket};
+        }
+      }else chart.append(svg("text",{x:62,y:125,fill:"#a3b5cb","font-size":14},"Metrik ini belum dikirim perangkat ini"));
+      for(const bucket of buckets){
+        if(!bucket.anomaly_count||!bucket.anomaly_message_id)continue;
+        const x=Math.max(x0,Math.min(x1,px(bucket.anomaly_ts)));
+        const marker=svg("path",{d:`M ${x-7} 5 L ${x+7} 5 L ${x} 19 Z`,fill:"#e9b371",class:"chart-marker",tabindex:0,role:"button","aria-label":bucket.anomaly_count+" laporan anomali sekitar "+time(bucket.anomaly_ts)+"; buka pesan "+bucket.anomaly_message_id});
+        marker.dataset.messageId=bucket.anomaly_message_id;
+        marker.append(svg("title",{},bucket.anomaly_count+" laporan anomali; pesan "+bucket.anomaly_message_id+" · diukur "+time(bucket.anomaly_ts)+" · diterima "+time(bucket.anomaly_received_at_ms)));
+        marker.addEventListener("click",()=>openMessage(bucket.anomaly_message_id));
+        marker.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openMessage(bucket.anomaly_message_id);}});
+        chart.append(marker);
+      }
+      chart.append(svg("text",{x:x0,y:252,fill:"#a3b5cb","font-size":11},chartTime(from,width)),svg("text",{x:x1,y:252,fill:"#a3b5cb","font-size":11,"text-anchor":"end"},chartTime(to,width)));
+    }
+    function chartTime(ms,width){if(width>=600)return time(ms);const d=new Date(ms);return d.toLocaleDateString("id-ID",{day:"numeric",month:"short"})+" ["+d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+"]";}
+    window.addEventListener("resize",()=>{chartRenderKey=null;renderChart();});
+    function messageButton(id){const button=el("button",id,"message-link");button.type="button";button.title=id;button.dataset.messageId=id;button.addEventListener("click",()=>openMessage(id));return button;}
+    function renderHistory(){const key=JSON.stringify([selectedNode,historyIndex,detail?.history,detail?.history_next_cursor,detail?.node?.total_messages,$("windowFilter").value]);if(key===historyRenderKey)return;historyRenderKey=key;const body=$("history"),focused=body.contains(document.activeElement)?document.activeElement.dataset.messageId:null,archived=!!detail&&!detail.history?.length&&detail.node?.total_messages>0&&$("windowFilter").value!=="all";$("archivePrompt").hidden=!archived;if(archived)$("archiveText").textContent="Tidak ada pengukuran pada periode ini.";body.replaceChildren();for(const i of detail?.history||[]){const row=el("tr");for(const v of [time(i.ts),time(i.received_at_ms),source(i),i.values?.anomaly_detected===true?"Ya":i.values?.anomaly_detected===false?"Tidak":"—"])row.append(el("td",v));const cell=el("td");cell.append(messageButton(i.message_id));row.append(cell);body.append(row);}if(!detail?.history?.length)empty(body,5,archived?"Tidak ada pengukuran pada periode ini.":"Belum ada pengukuran untuk ditampilkan.");if(focused)[...body.querySelectorAll("button")].find(item=>item.dataset.messageId===focused)?.focus({preventScroll:true});$("historyNote").textContent=(detail?.history?.length||0)+" pengukuran";$("historyPage").textContent="Halaman "+(historyIndex+1);$("historyNewer").disabled=historyIndex===0;$("historyOlder").disabled=!detail?.history_next_cursor;}
+    function renderAnomalies(){const key=JSON.stringify([selectedNode,anomalyIndex,detail?.anomalies,detail?.anomaly_next_cursor,lastError,!!detail]);if(key===anomalyRenderKey)return;anomalyRenderKey=key;const body=$("anomalies"),focused=body.contains(document.activeElement)?document.activeElement.dataset.messageId:null;body.replaceChildren();for(const i of detail?.anomalies||[]){const row=el("tr");for(const v of [time(i.ts),time(i.received_at_ms),source(i),i.values?.anomaly_code??"—"])row.append(el("td",v));const cell=el("td");cell.append(messageButton(i.message_id));row.append(cell);body.append(row);}if(!detail?.anomalies?.length)empty(body,5,"Belum ada laporan anomali di rentang ini.");if(focused)[...body.querySelectorAll("button")].find(item=>item.dataset.messageId===focused)?.focus({preventScroll:true});const count=detail?.anomalies?.length||0,compact=!count&&anomalyIndex===0;body.closest(".table-wrap").hidden=compact;body.closest("section").querySelector(".pager").hidden=compact;$("anomalyNote").textContent=compact?(lastError?"Data belum diperbarui.":!detail?"Memuat…":"Tidak ada laporan anomali pada periode ini."):count+" laporan";$("anomalyPage").textContent="Halaman "+(anomalyIndex+1);$("anomalyNewer").disabled=anomalyIndex===0;$("anomalyOlder").disabled=!detail?.anomaly_next_cursor;}
+    async function openMessage(id){
+      $("selectedMessage").querySelector("h2").textContent="Detail pesan terpilih";
+      if(!selectedNode||!id)return;
+      if(subview!=="history")showSub("history",true);
+      const serial=++messageSerial,node=selectedNode,panel=$("selectedMessage"),content=$("messageContent");
+      panel.hidden=false;content.replaceChildren(el("p","Memuat pesan…","meta"));panel.scrollIntoView({block:"start",behavior:"smooth"});
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        const params=new URLSearchParams({node,message_id:id}),response=await fetch(apiPath("/api/message?")+params,{cache:"no-store",signal:controller.signal});
+        if(!response.ok)throw Error("HTTP "+response.status);
+        const {item}=await response.json();if(serial!==messageSerial||node!==selectedNode)return;
+        const metadata=el("dl",undefined,"message-metadata");
+        for(const [label,value] of [["Message ID",item.message_id],["Node asal",item.origin_node_id],["Sumber",source(item)],["Diukur",time(item.ts)],["Diterima cloud",time(item.received_at_ms)]]){
+          const row=el("div"),term=el("dt");term.append(el("strong",label));row.append(term,el("dd",value));metadata.append(row);
+        }
+        content.replaceChildren(metadata);
+        if(item.values?.anomaly_detected===true)content.append(badge("Laporan anomali","warning"));
+        else if(!item.values?.prediction_label)content.append(badge("Status anomali tidak dilaporkan","unknown"));
+        content.append(el("pre",JSON.stringify({values:item.values,link:item.link},null,2)));
+      }catch(e){if(serial===messageSerial&&node===selectedNode)content.replaceChildren(el("p","Pesan belum bisa dibuka: "+(e.name==="AbortError"?"waktu tunggu habis":e.message),"error"));}finally{clearTimeout(timeout);}
+    }
+    function renderDetail(){status();renderNode();renderActiveAnomalies();renderReadingGroups();renderAux();renderAnomalies();renderHistory();renderChart();qualityPanel.render({detailError:latestError||(!latestReady?lastError:null)});renderReportFreshness();}
+    function resetPages(){historyPages=[null];anomalyPages=[null];historyIndex=0;anomalyIndex=0;}
+    function dateRange(){const kind=$("windowFilter").value;if(kind==="today"){const d=new Date();d.setHours(0,0,0,0);return{window:"custom",from:d.getTime(),to:d.getTime()+86400000};}if(kind==="month"){const d=new Date(),start=new Date(d.getFullYear(),d.getMonth(),1),end=new Date(d.getFullYear(),d.getMonth()+1,1);return{window:"custom",from:start.getTime(),to:end.getTime()};}if(kind==="custom"){const a=$("dateFrom").value,b=$("dateTo").value;if(!a||!b)return null;const start=new Date(a+"T00:00:00"),end=new Date(b+"T00:00:00");end.setDate(end.getDate()+1);if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return null;return{window:"custom",from:start.getTime(),to:end.getTime()};}return{window:kind};}
+    async function loadCatalog(){return flight("catalog:"+JSON.stringify([catalogPage,catalogArea,catalogStatus,catalogSearch]),loadCatalogRequest);}
+    async function loadCatalogRequest(){if(view!=="overview")return;const serial=++catalogSerial;catalogController?.abort();const controller=new AbortController();catalogController=controller;const timeout=setTimeout(()=>controller.abort(),8000);const params=new URLSearchParams({search:catalogSearch,page:String(catalogPage),area:catalogArea,status:catalogStatus});try{const r=await fetch(apiPath("/api/nodes?")+params,{cache:"no-store",signal:controller.signal});if(r.status===401){location.assign("/login");return;}if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();if(serial!==catalogSerial||view!=="overview")return;catalog=data;catalogError=null;lastLoadedAt=Date.now();renderCatalog();return true;}catch(e){if(serial===catalogSerial&&view==="overview"){catalogError=e.name==="AbortError"?"waktu tunggu habis":e.message;renderCatalog();}return false;}finally{clearTimeout(timeout);if(serial===catalogSerial)catalogController=null;}}
+    async function loadDetail(){return flight('detail:'+JSON.stringify([selectedNode,dateRange(),historyPages[historyIndex],anomalyPages[anomalyIndex]]),loadDetailRequest);}
+    async function loadDetailRequest(){if(view!=="detail"||!selectedNode)return;const range=dateRange();if(!range){$("dateFeedback").textContent="Pilih rentang tanggal yang valid.";return;}$("dateFeedback").textContent="";qualityPanel.load(selectedNode,range);const serial=++requestSerial,node=selectedNode,params=new URLSearchParams({node,window:range.window});if(range.from)params.set("from",String(range.from));if(range.to)params.set("to",String(range.to));if(historyPages[historyIndex])params.set("history_cursor",historyPages[historyIndex]);if(anomalyPages[anomalyIndex])params.set("anomaly_cursor",anomalyPages[anomalyIndex]);let ok=true;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);try{const r=await fetch(apiPath("/api/dashboard?")+params,{cache:"no-store",signal:controller.signal});if(r.status===401){location.assign("/login");return;}if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();if(serial!==requestSerial)return;const newest=detail?.node;detail=data;if(latestReady&&newest&&newest.total_messages>data.node.total_messages)detail.node=newest;lastLoadedAt=Date.now();lastError=null;if(!areaDirty)$("areaInput").value=detail.node.area_code||"";renderAreaEditor();}catch(e){ok=false;if(serial===requestSerial)lastError=e.name==="AbortError"?"waktu tunggu habis":e.message;}finally{clearTimeout(timeout);if(serial===requestSerial)renderDetail();}return ok;}
+    async function loadTrend(){return flight('trend:'+JSON.stringify([selectedNode,dateRange(),$("metricFilter").value]),loadTrendRequest);}
+    async function loadTrendRequest(){if(view!=="detail"||!selectedNode)return;const range=dateRange();if(!range){trendSerial++;trend=null;trendError="Pilih rentang tanggal yang valid.";renderChart();return;}const params=new URLSearchParams({node:selectedNode,window:range.window,metric:$("metricFilter").value});if(range.from)params.set("from",String(range.from));if(range.to)params.set("to",String(range.to));const key=params.toString(),serial=++trendSerial;if(trendKey!==key){trend=null;trendKey=key;trendError=null;renderChart();}const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);try{const r=await fetch(apiPath("/api/trend?")+params,{cache:"no-store",signal:controller.signal});if(r.status===401){location.assign("/login");return;}if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();if(serial!==trendSerial)return;trend=data;trendError=null;renderReportFreshness();}catch(e){if(serial===trendSerial)trendError=e.name==="AbortError"?"waktu tunggu habis":e.message;}finally{clearTimeout(timeout);if(serial===trendSerial)renderChart();}}
+    async function loadLatest(){
+      const node=selectedNode,serial=latestSerial;
+      if(view!=="detail"||!node)return true;
+      return flight('latest:'+node+':'+serial,async()=>{
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);latestController=controller;
+        try{
+          const response=await fetch(apiPath('/api/latest?')+new URLSearchParams({node}),{cache:'no-store',signal:controller.signal});
+          if(!response.ok)throw Error('HTTP '+response.status);
+          const result=await response.json();
+          if(result.node?.origin_node_id!==node)throw Error('Respons perangkat tidak sesuai');
+          if(serial!==latestSerial||selectedNode!==node||view!=="detail")return true;
+          detail={...(detail||{}),node:result.node};latestReady=true;latestError=null;
+          qualityPanel.updateSnapshot(result.node,result.configuration);qualityPanel.render({detailError:null});
+          renderNode();renderActiveAnomalies();renderReadingGroups();renderAux();renderReportFreshness();status();return true;
+        }catch(error){
+          if(serial===latestSerial&&selectedNode===node){latestError=error.name==='AbortError'?'waktu tunggu habis':error.message;renderNode();qualityPanel.render({detailError:latestError});status();}
+          return false;
+        }finally{clearTimeout(timeout);}
+      });
+    }
+    function renderReportFreshness(){
+      const stamp=detail?.checked_at_ms;
+      const changed=latestReady&&[detail?.revision,trend?.revision,qualityPanel.data?.revision].some(revision=>revision&&revision!==nodeRevision(detail.node));
+      $("reportFreshness").textContent=(stamp?'Laporan · '+time(stamp):'Laporan belum tersedia')+(changed?' · Ada kiriman baru':'');
+      $("refreshReports").disabled=reportsBusy;
+    }
+    async function refreshReports(){
+      if(reportsBusy||!selectedNode)return;
+      reportsBusy=true;renderReportFreshness();
+      try{await Promise.all([loadDetail(),loadTrend()]);}finally{reportsBusy=false;renderReportFreshness();}
+    }
+    function nodeUrl(id,tab="condition"){const url=new URL("/",location.origin);url.searchParams.set("node",id);if(tab==="history")url.searchParams.set("tab","history");return url.pathname+url.search;}
+    function selectNode(id,push=true,tab="condition"){latestController?.abort();latestSerial++;latestReady=false;latestError=null;if(typeof id!=="string"||!id.trim()||id.length>128)return;catalogSerial++;catalogController?.abort();qualityPanel.reset();configureReadings();selectedNode=id;$("exportCsv").href=apiPath("/api/export?")+new URLSearchParams({node:id});$("exportCsv").textContent="Unduh riwayat CSV";detail=null;trend=null;trendKey=null;trendError=null;lastError=null;lastLoadedAt=null;areaDirty=false;areaSaving=false;renderAreaEditor();historyVisited=false;$("windowFilter").value="24h";$("customDates").hidden=true;messageSerial++;$("selectedMessage").hidden=true;$("areaInput").value="";$("areaFeedback").textContent="";resetPages();showSub(tab);if(push&&location.pathname+location.search!==nodeUrl(id,tab))history.pushState({node:id,tab},"",nodeUrl(id,tab));show("detail");renderDetail();loadTrend();}
+    function showOverview(push=true){latestController?.abort();latestSerial++;latestReady=false;latestError=null;configureReadings();qualityPanel.reset();requestSerial++;trendSerial++;messageSerial++;selectedNode=null;detail=null;lastError=null;resetPages();if(push&&location.pathname+location.search!=="/")history.pushState({},"","/");show("overview");}
+    function restoreRoute(){const params=new URLSearchParams(location.search),id=params.get("node"),tab=params.get("tab")==="history"?"history":"condition";if(id&&id.trim()&&id.length<=128){if(view==="detail"&&selectedNode===id)showSub(tab);else selectNode(id,false,tab);}else showOverview(false);}
+    function applyFilters(){catalogSearch=searchKey($("searchInput").value);catalogArea=$("areaFilter").value;catalogStatus=$("statusFilter").value;catalogPage=1;renderFilterPicker("statusFilter","statusPicker","statusChoices","Kondisi");loadCatalog();}
+    const paging={history:false,anomaly:false};
+    async function goPage(kind,older){if(paging[kind])return;const pages=kind==="history"?historyPages:anomalyPages,index=kind==="history"?historyIndex:anomalyIndex,next=kind==="history"?detail?.history_next_cursor:detail?.anomaly_next_cursor;let popped=null;if(older){if(!next)return;pages.push(next);if(kind==="history")historyIndex++;else anomalyIndex++;}else{if(index===0)return;popped=pages.pop();if(kind==="history")historyIndex--;else anomalyIndex--;}paging[kind]=true;let ok;try{ok=await loadDetail();}finally{paging[kind]=false;}if(ok===false&&pages===(kind==="history"?historyPages:anomalyPages)){if(older){pages.pop();if(kind==="history")historyIndex--;else anomalyIndex--;}else{pages.push(popped);if(kind==="history")historyIndex++;else anomalyIndex++;}}}
+    $("backButton").addEventListener("click",()=>showOverview());window.addEventListener("popstate",restoreRoute);
+    $("conditionTab").addEventListener("click",()=>showSub("condition",true));$("historyTab").addEventListener("click",()=>showSub("history",true));
+    for(const id of ["conditionTab","historyTab"])$(id).addEventListener("keydown",e=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;e.preventDefault();const next=e.key==="Home"?$("conditionTab"):e.key==="End"?$("historyTab"):id==="conditionTab"?$("historyTab"):$("conditionTab");next.click();next.focus();});
+    $("searchForm").addEventListener("submit",e=>{e.preventDefault();applyFilters();});$("catalogPrev").addEventListener("click",()=>{catalogPage--;loadCatalog();});$("catalogNext").addEventListener("click",()=>{catalogPage++;loadCatalog();});
+    renderFilterPicker("statusFilter","statusPicker","statusChoices","Kondisi");renderFilterPicker("areaFilter","areaPicker","areaChoices","Wilayah");
+    for(const id of ["areaPicker","statusPicker","metricPicker","historyMetricPicker","windowPicker"])$(id).addEventListener("toggle",()=>{if($(id).open)for(const other of ["areaPicker","statusPicker","metricPicker","historyMetricPicker","windowPicker"])if(other!==id)$(other).open=false;});
+    document.addEventListener("click",e=>{for(const id of ["areaPicker","statusPicker","metricPicker","historyMetricPicker","windowPicker"])if($(id).open&&!$(id).contains(e.target))$(id).open=false;});
+    document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;for(const id of ["areaPicker","statusPicker","metricPicker","historyMetricPicker","windowPicker"])if($(id).open){$(id).open=false;$(id).querySelector("summary").focus();}});
+    function changeRange(){renderDetailPickers();renderReadingGroups();resetPages();messageSerial++;$("selectedMessage").hidden=true;loadDetail();loadTrend();}
+    function showAllHistory(){showSub("history",true);if($("windowFilter").value!=="all"){$("windowFilter").value="all";$("customDates").hidden=true;changeRange();}}
+    $("openArchive").addEventListener("click",showAllHistory);$("showArchive").addEventListener("click",showAllHistory);
+    function handleRangeSelection(){renderDetailPickers();const custom=$("windowFilter").value==="custom";$("customDates").hidden=!custom;if(custom&&!$("dateFrom").value){const d=new Date(),today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");$("dateFrom").value=today;$("dateTo").value=today;}if(!custom)changeRange();}
+    $("windowFilter").addEventListener("change",handleRangeSelection);$("applyDates").addEventListener("click",changeRange);
+    function changeMetric(sourceId,targetId){$(targetId).value=$(sourceId).value;renderDetailPickers();loadTrend();}
+    $("metricFilter").addEventListener("change",()=>changeMetric("metricFilter","historyMetricFilter"));$("historyMetricFilter").addEventListener("change",()=>changeMetric("historyMetricFilter","metricFilter"));
+    $("historyOlder").addEventListener("click",()=>goPage("history",true));$("historyNewer").addEventListener("click",()=>goPage("history",false));$("anomalyOlder").addEventListener("click",()=>goPage("anomaly",true));$("anomalyNewer").addEventListener("click",()=>goPage("anomaly",false));
+    document.addEventListener("visibilitychange",()=>poller.wake());
+    $("refreshReports").addEventListener("click",refreshReports);
+    $("areaInput").addEventListener("input",()=>{areaDirty=true;$("areaFeedback").textContent="";renderAreaEditor();});
+    $("areaForm").addEventListener("submit",event=>{event.preventDefault();saveArea();});
+    const poller=new RefreshLoop(()=>view==="overview"?loadCatalog():loadLatest());
+    restoreRoute();poller.start();setInterval(()=>{if(document.hidden)return;status();if(view==="detail"){renderNode();renderActiveAnomalies();renderReadingGroups();qualityPanel.render({detailError:latestError||(!latestReady?lastError:null)});renderReportFreshness();}else updateRelativeAges();},5000);
+  </script>
+</body>
+</html>
