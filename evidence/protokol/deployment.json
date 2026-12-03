@@ -1,8 +1,0 @@
-{
-  "status": "deployed",
-  "previous_version": "645ca0b0-16bc-4b12-a163-63726761c61f",
-  "database_changed": false,
-  "hardware_access": false,
-  "worker_version": "c9459961-6e7b-4768-a698-28b51f472537",
-  "published_at": "2026-11-04T13:29:49.221503+00:00"
-}

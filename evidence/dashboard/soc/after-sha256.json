@@ -1,6 +1,0 @@
-{
-  "public/index.html": "eb656fd263512d2a5906809e00193429d7efbb9076968cf4c009a86e0e6529ef",
-  "public/device-view.js": "38263a94e115c9fdd05a724c1f12a26e4e6db9bc3a324c8b83822b6aa3915183",
-  "public/device-model.js": "ee793fad6c6a71a154f23480eefd5ae4a971bd8cdec55f482f4665e9c60d2656",
-  "tests/verify-public-dashboard.mjs": "ba034fa2b9f3bab85461c01eca9cd6d4d0bfff8f36aa82abc160d108a3e6e324"
-}
